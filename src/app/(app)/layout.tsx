@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { AppShell, type SearchableItem } from "@/components/app-shell";
 import { BootstrapWorkspaceCard } from "@/components/auth/bootstrap-workspace-card";
-import { AppHttpError, requireOrgContext, requireSessionUser } from "@/lib/auth/rbac";
+import { isNoOrgError, isSignedOutError } from "@/lib/auth/guard-errors";
+import { requireOrgContext, requireSessionUser } from "@/lib/auth/rbac";
 import { canBootstrapInitialOrg, canUserBootstrap } from "@/lib/bootstrap";
 import { getAccountsList, getOrgOverviewData, getSubscriptionsList } from "@/lib/inventory-queries";
 import { providerLabel } from "@/lib/providers";
@@ -11,22 +12,26 @@ export default async function AuthenticatedAppLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Only a missing session goes to /login. Any other failure is rethrown so it
+  // shows as an error page: /login sends signed-in users straight back here.
   let session;
   try {
     session = await requireSessionUser();
-  } catch {
-    redirect("/login");
+  } catch (err) {
+    if (isSignedOutError(err)) redirect("/login");
+    throw err;
   }
 
   let ctx;
   try {
     ctx = await requireOrgContext();
   } catch (err) {
-    if (err instanceof AppHttpError && err.status === 403) {
+    if (isNoOrgError(err)) {
       const canBootstrap = canUserBootstrap(session.email) && (await canBootstrapInitialOrg());
       return <BootstrapWorkspaceCard userEmail={session.email} canBootstrap={canBootstrap} />;
     }
-    redirect("/login");
+    if (isSignedOutError(err)) redirect("/login");
+    throw err;
   }
 
   const [overview, accounts, subsData] = await Promise.all([
