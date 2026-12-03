@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LogOut, Search, ShieldCheck } from "lucide-react";
+import { KeyRound, LogOut, Search, ShieldCheck } from "lucide-react";
 import { FlagIqMark } from "@/components/brand/flagiq-mark";
 import type { OrgRole } from "@/types/database";
 
@@ -46,6 +46,14 @@ export function TopBar({ orgName, userEmail, role, onOpenSearch, onSignOut }: To
               {role}
             </span>
           </div>
+          <Link
+            href="/account/password"
+            aria-label="Set password"
+            title="Set password"
+            className="btn btn-glass btn-icon"
+          >
+            <KeyRound className="h-4 w-4" aria-hidden="true" />
+          </Link>
           <button
             type="button"
             onClick={onSignOut}

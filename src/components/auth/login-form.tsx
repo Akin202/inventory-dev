@@ -8,7 +8,9 @@ import { createBrowserSupabaseClient } from "@/lib/supabase/client";
 
 export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"password" | "magic">("password");
+  // Invitees have no account (and so no password) until their first magic link.
+  const isInvite = nextPath.startsWith("/invite/");
+  const [mode, setMode] = useState<"password" | "magic">(isInvite ? "magic" : "password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -32,13 +34,15 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
             // Only invite links may create new accounts; everyone else must
             // already exist. Server guards still deny any account without a
             // membership, so this is hygiene, not the access control.
-            shouldCreateUser: nextPath.startsWith("/invite/"),
+            shouldCreateUser: isInvite,
           },
         });
         if (otpErr) {
           setError(otpErr.message);
         } else {
-          setStatusMessage("Magic sign-in link sent. Check your inbox.");
+          // PKCE: the code verifier lives in this browser's cookies, so the
+          // link only completes sign-in in the browser that requested it.
+          setStatusMessage("Magic sign-in link sent. Open it in this same browser.");
         }
         return;
       }
@@ -79,6 +83,13 @@ export function LoginForm({ nextPath = "/" }: { nextPath?: string }) {
           Invite-only FlagIQ developer inventory and encrypted secrets vault.
         </p>
       </div>
+
+      {isInvite ? (
+        <Callout tone="info" className="mb-4">
+          First time here? Use a magic link to create your account. You can set a password after
+          you join.
+        </Callout>
+      ) : null}
 
       <div className="segmented mb-6" role="tablist" aria-label="Sign-in method">
         <button

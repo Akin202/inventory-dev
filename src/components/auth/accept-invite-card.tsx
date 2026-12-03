@@ -30,7 +30,8 @@ export function AcceptInviteCard({
         setError(json.error ?? "Failed to accept invite");
         return;
       }
-      router.push("/");
+      // New members joined via magic link and have no password yet.
+      router.push("/account/password?welcome=1");
       router.refresh();
     } finally {
       setLoading(false);
