@@ -1,0 +1,277 @@
+/*
+ * Controls on glass: buttons, fields, segmented tabs, chips and the nav rail.
+ * Utilities (Tailwind) still win over these, so call sites can tweak spacing.
+ */
+
+@layer components {
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.25rem;
+    padding: 0.45rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      transform var(--duration-fast) var(--ease-out-expo),
+      background-color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease,
+      color var(--duration-fast) ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .btn-sm {
+    min-height: 1.875rem;
+    padding: 0.3rem 0.75rem;
+    font-size: 0.75rem;
+  }
+
+  .btn-icon {
+    min-height: 2.25rem;
+    width: 2.25rem;
+    padding: 0;
+  }
+
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(180deg, #d4182a 0%, var(--accent) 55%, #ad0f1c 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 1px 2px rgba(120, 10, 20, 0.25),
+      0 8px 20px -8px rgba(193, 18, 31, 0.55);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, #c3141f 0%, var(--accent-hover) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.3),
+      0 1px 2px rgba(120, 10, 20, 0.25),
+      0 12px 26px -8px rgba(193, 18, 31, 0.6);
+  }
+
+  .btn-glass {
+    color: var(--fg);
+    border-color: rgba(255, 255, 255, 0.8);
+    background-color: rgba(255, 255, 255, 0.62);
+    -webkit-backdrop-filter: blur(16px) saturate(170%);
+    backdrop-filter: blur(16px) saturate(170%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 1px 2px rgba(18, 20, 26, 0.06),
+      0 6px 16px -8px rgba(18, 20, 26, 0.18);
+  }
+
+  .btn-glass:hover:not(:disabled) {
+    background-color: rgba(255, 255, 255, 0.9);
+  }
+
+  .btn-ghost {
+    color: var(--fg-muted);
+    background-color: transparent;
+  }
+
+  .btn-ghost:hover:not(:disabled) {
+    color: var(--fg);
+    background-color: rgba(255, 255, 255, 0.6);
+  }
+
+  .btn-danger {
+    color: var(--danger-fg);
+    border-color: rgba(200, 30, 30, 0.25);
+    background-color: var(--danger-soft);
+  }
+
+  .btn-danger:hover:not(:disabled) {
+    color: #fff;
+    border-color: transparent;
+    background-color: var(--danger);
+  }
+
+  /* ---------- Fields ---------- */
+  .field-label {
+    display: block;
+    margin-block-end: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--fg-muted);
+  }
+
+  .field {
+    width: 100%;
+    min-height: 2.5rem;
+    padding: 0.5rem 0.875rem;
+    font-size: 0.875rem;
+    color: var(--fg);
+    border: 1px solid rgba(18, 20, 26, 0.1);
+    border-radius: var(--radius-control);
+    background-color: rgba(255, 255, 255, 0.62);
+    box-shadow: inset 0 1px 2px rgba(18, 20, 26, 0.06);
+    transition:
+      border-color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease,
+      background-color var(--duration-fast) ease;
+  }
+
+  .field::placeholder {
+    color: var(--fg-subtle);
+  }
+
+  .field:hover {
+    background-color: rgba(255, 255, 255, 0.78);
+  }
+
+  .field:focus {
+    border-color: transparent;
+    background-color: rgba(255, 255, 255, 0.94);
+  }
+
+  /* One solid ring (3:1 against glass), not outline + glow. */
+  .field:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 0;
+  }
+
+  textarea.field {
+    min-height: 4.5rem;
+    line-height: 1.5;
+  }
+
+  select.field {
+    padding-inline-end: 2rem;
+  }
+
+  /* ---------- Segmented control (role="tablist") ---------- */
+  .segmented {
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid rgba(18, 20, 26, 0.07);
+    border-radius: 9999px;
+    background-color: rgba(18, 20, 26, 0.05);
+    box-shadow: inset 0 1px 2px rgba(18, 20, 26, 0.06);
+  }
+
+  .segmented [role="tab"] {
+    flex: 1;
+    padding: 0.4rem 0.75rem;
+    white-space: nowrap;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--fg-muted);
+    transition:
+      background-color var(--duration-normal) var(--ease-out-expo),
+      box-shadow var(--duration-normal) var(--ease-out-expo),
+      color var(--duration-fast) ease;
+  }
+
+  .segmented [role="tab"]:hover {
+    color: var(--fg);
+  }
+
+  .segmented [role="tab"][aria-selected="true"] {
+    color: var(--fg);
+    background-color: #fff;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      0 1px 2px rgba(18, 20, 26, 0.1),
+      0 4px 12px -4px rgba(18, 20, 26, 0.16);
+  }
+
+  /* ---------- Chips ---------- */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem;
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    border-radius: 9999px;
+    background-color: rgba(255, 255, 255, 0.6);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--fg-muted);
+  }
+
+  kbd.kbd {
+    padding: 0.1rem 0.4rem;
+    border: 1px solid rgba(18, 20, 26, 0.1);
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.8);
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    color: var(--fg-subtle);
+  }
+
+  /* ---------- Navigation rail / dock ---------- */
+  .rail-link {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 9999px;
+    color: var(--fg-muted);
+    transition:
+      background-color var(--duration-fast) ease,
+      color var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out-expo),
+      box-shadow var(--duration-fast) ease;
+  }
+
+  .rail-link:hover {
+    color: var(--fg);
+    background-color: rgba(255, 255, 255, 0.75);
+  }
+
+  .rail-link:active {
+    transform: scale(0.94);
+  }
+
+  .rail-link[aria-current="page"] {
+    color: #fff;
+    background: linear-gradient(180deg, #d4182a 0%, var(--accent) 60%, #ad0f1c 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 6px 16px -6px rgba(193, 18, 31, 0.6);
+  }
+
+  .rail-tip {
+    position: absolute;
+    inset-inline-start: calc(100% + 0.75rem);
+    inset-block-start: 50%;
+    padding: 0.3rem 0.65rem;
+    border-radius: 9999px;
+    background-color: rgba(18, 20, 26, 0.88);
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translate(-4px, -50%);
+    pointer-events: none;
+    transition:
+      opacity var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .rail-link:hover .rail-tip,
+  .rail-link:focus-visible .rail-tip {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}

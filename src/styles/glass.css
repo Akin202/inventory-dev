@@ -1,0 +1,208 @@
+/*
+ * Liquid Glass materials.
+ * A material = translucent fill + backdrop blur/saturation + a specular rim
+ * (bright top-left, fading) + a soft layered drop shadow. The rim is drawn by
+ * ::before with a mask so it follows any border radius.
+ */
+
+@layer components {
+  .glass,
+  .glass-strong,
+  .glass-pill {
+    position: relative;
+    isolation: isolate;
+    border: 1px solid rgba(255, 255, 255, 0.72);
+    background-color: rgba(255, 255, 255, 0.58);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -1px 0 rgba(18, 20, 26, 0.04),
+      0 1px 2px rgba(18, 20, 26, 0.05),
+      0 14px 36px -12px rgba(18, 20, 26, 0.18);
+    border-radius: var(--radius-card);
+  }
+
+  .glass::before,
+  .glass-strong::before,
+  .glass-pill::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    z-index: -1;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(
+      140deg,
+      rgba(255, 255, 255, 1) 0%,
+      rgba(255, 255, 255, 0.35) 28%,
+      rgba(255, 255, 255, 0) 52%,
+      rgba(255, 255, 255, 0.5) 100%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  .glass-strong {
+    background-color: rgba(255, 255, 255, 0.76);
+    -webkit-backdrop-filter: blur(32px) saturate(190%);
+    backdrop-filter: blur(32px) saturate(190%);
+  }
+
+  .glass-pill {
+    border-radius: 9999px;
+  }
+
+  /* Recessed well inside a glass surface: no blur (avoids blur-on-blur). */
+  .glass-inset {
+    border: 1px solid rgba(18, 20, 26, 0.08);
+    background-color: rgba(255, 255, 255, 0.5);
+    box-shadow: inset 0 1px 2px rgba(18, 20, 26, 0.06);
+    border-radius: var(--radius-control);
+  }
+
+  /* Raised tile inside a glass surface (list rows, sub-cards). */
+  .glass-tile {
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    background-color: rgba(255, 255, 255, 0.55);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.9),
+      0 1px 2px rgba(18, 20, 26, 0.05);
+    border-radius: 18px;
+  }
+}
+
+/* ---------- Ambient backdrop (behind everything) ---------- */
+
+.ambient {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 80% at 50% 0%, #f6f7f9 0%, transparent 60%),
+    var(--bg);
+}
+
+.ambient-light {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+}
+
+.ambient-light--crimson {
+  inset-block-start: -18vmax;
+  inset-inline-end: -12vmax;
+  width: 52vmax;
+  height: 52vmax;
+  background: radial-gradient(circle, rgba(222, 26, 44, 0.34), rgba(222, 26, 44, 0) 68%);
+}
+
+.ambient-light--rose {
+  inset-block-end: -22vmax;
+  inset-inline-start: -14vmax;
+  width: 58vmax;
+  height: 58vmax;
+  background: radial-gradient(circle, rgba(244, 114, 133, 0.26), rgba(244, 114, 133, 0) 70%);
+}
+
+.ambient-light--steel {
+  inset-block-start: 30%;
+  inset-inline-start: 38%;
+  width: 40vmax;
+  height: 40vmax;
+  background: radial-gradient(circle, rgba(120, 136, 168, 0.18), rgba(120, 136, 168, 0) 70%);
+}
+
+.ambient-circuit {
+  position: absolute;
+  inset: 0;
+  background-image: url("/brand/circuit-pattern.svg");
+  background-size: 300px 300px;
+  opacity: 0.2;
+  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 80% 10%, #000 0%, transparent 70%);
+  mask-image: radial-gradient(ellipse 70% 60% at 80% 10%, #000 0%, transparent 70%);
+}
+
+/* ---------- Native <dialog> as a glass sheet ---------- */
+
+dialog[open] {
+  display: block;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  max-height: min(90dvh, 760px);
+  max-width: min(94vw, 640px);
+  width: 100%;
+  padding: 0;
+  color: var(--fg);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  border-radius: 28px;
+  background-color: rgba(255, 255, 255, 0.8);
+  -webkit-backdrop-filter: blur(36px) saturate(190%);
+  backdrop-filter: blur(36px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 1),
+    0 30px 80px -20px rgba(18, 20, 26, 0.35);
+}
+
+dialog::backdrop {
+  background-color: rgba(18, 20, 26, 0.22);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+/* ---------- Accessibility and capability fallbacks ---------- */
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-pill,
+  .glass-strong,
+  dialog:modal {
+    background-color: rgba(255, 255, 255, 0.94);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-pill,
+  .glass-strong,
+  dialog:modal,
+  .table-wrapper thead {
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .ambient-light,
+  .ambient-circuit {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .glass,
+  .glass-pill,
+  .glass-strong,
+  .glass-inset,
+  .glass-tile {
+    border: 1px solid CanvasText;
+  }
+
+  .glass::before,
+  .glass-pill::before,
+  .glass-strong::before {
+    display: none;
+  }
+}
