@@ -290,22 +290,27 @@ export function IntegrationsPanel({
 
                   {item.envDiffs.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5 pl-6">
-                      {item.envDiffs.map((diff) => (
-                        <Badge
-                          key={`${diff.environment}-${diff.key}`}
-                          tone={
-                            diff.action === "create"
-                              ? "success"
-                              : diff.action === "update"
-                                ? "warning"
-                                : "neutral"
-                          }
-                        >
-                          {diff.environment}:{diff.key} ({diff.action})
-                        </Badge>
-                      ))}
+                      {item.envDiffs.map((diff) => {
+                        const isSkipped = diff.action === "unreadable_remote";
+                        return (
+                          <span key={`${diff.environment}-${diff.key}`} title={isSkipped ? diff.maskedHint : undefined}>
+                            <Badge
+                              tone={
+                                diff.action === "create"
+                                  ? "success"
+                                  : diff.action === "update"
+                                    ? "warning"
+                                    : "neutral"
+                              }
+                            >
+                              {diff.environment}:{diff.key} ({isSkipped ? "skipped" : diff.action})
+                            </Badge>
+                          </span>
+                        );
+                      })}
                     </div>
                   ) : null}
+                  <SkippedKeysNote diffs={item.envDiffs} />
                 </div>
               );
             })}
@@ -394,5 +399,34 @@ export function IntegrationsPanel({
         </form>
       </ModalDialog>
     </div>
+  );
+}
+
+/**
+ * Vercel never returns Sensitive values, and some stay encrypted. Those keys
+ * are skipped (never stored), so tell the admin to add them by hand.
+ */
+function SkippedKeysNote({ diffs }: { diffs: SyncPreviewEnvDiff[] }) {
+  const skipped = diffs.filter((diff) => diff.action === "unreadable_remote");
+  if (skipped.length === 0) return null;
+
+  const counts = skipped.reduce<Record<string, number>>((acc, diff) => {
+    const reason = /sensitive/i.test(diff.maskedHint)
+      ? "Sensitive on Vercel"
+      : /empty/i.test(diff.maskedHint)
+        ? "empty"
+        : "still encrypted";
+    return { ...acc, [reason]: (acc[reason] ?? 0) + 1 };
+  }, {});
+  const summary = Object.entries(counts)
+    .map(([reason, n]) => `${n} ${reason}`)
+    .join(", ");
+
+  return (
+    <p className="pl-6 text-[11px] leading-relaxed text-fg-muted">
+      {skipped.length} {skipped.length === 1 ? "key" : "keys"} skipped ({summary}). Vercel does not
+      reveal these, so nothing is stored for them. Add them from the project&apos;s env vault with
+      Import.
+    </p>
   );
 }

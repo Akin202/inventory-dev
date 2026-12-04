@@ -29,18 +29,32 @@ const vercelProjectSchema = z.object({
 });
 
 const vercelEnvSchema = z.object({
+  id: z.string().optional(),
   key: z.string().min(1),
   value: z.string().optional(),
   type: z.string().optional(),
+  decrypted: z.boolean().optional(),
   target: z.union([z.array(z.string()), z.string()]).optional(),
 });
+
+type VercelEnvRow = z.infer<typeof vercelEnvSchema>;
+
+/** Why a remote value was not imported. Unreadable values are never stored. */
+export type VercelUnreadableReason = "sensitive" | "encrypted" | "empty";
 
 export interface DiscoveredVercelEnv {
   key: string;
   value: string | null;
   targets: EnvName[];
   isSecret: boolean;
+  unreadableReason: VercelUnreadableReason | null;
 }
+
+const UNREADABLE_HINTS: Record<VercelUnreadableReason, string> = {
+  sensitive: "Sensitive on Vercel (never readable): add it manually",
+  encrypted: "Vercel kept it encrypted: add it manually",
+  empty: "Empty on Vercel: nothing to import",
+};
 
 export interface DiscoveredVercelProject {
   id: string;
@@ -76,6 +90,94 @@ export function mapVercelTargets(target: string[] | string | undefined): EnvName
   return mapped.size > 0 ? Array.from(mapped) : ["production"];
 }
 
+function teamQuery(teamId: string | null | undefined, extra = ""): string {
+  const params = new URLSearchParams(extra);
+  if (teamId) params.set("teamId", teamId);
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
+async function vercelGet(url: string, token: string, fetchImpl: typeof fetch): Promise<Response> {
+  return fetchImpl(url, {
+    headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
+  });
+}
+
+/**
+ * The list endpoint can hand back Vercel's own ciphertext with
+ * `decrypted: false`. Ask for that one variable again; if it is still not
+ * decrypted, report it as unreadable rather than store the ciphertext.
+ */
+async function fetchDecryptedValue(
+  projectId: string,
+  envId: string,
+  token: string,
+  teamId: string | null | undefined,
+  fetchImpl: typeof fetch,
+): Promise<string | null> {
+  const url = `${VERCEL_API_BASE}/v1/projects/${encodeURIComponent(projectId)}/env/${encodeURIComponent(envId)}${teamQuery(teamId)}`;
+  try {
+    const res = await vercelGet(url, token, fetchImpl);
+    if (!res.ok) return null;
+    const row = vercelEnvSchema.partial({ key: true }).parse(await res.json());
+    return row.decrypted === true && row.value ? row.value : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Decide what (if anything) to import for one listed variable. */
+async function resolveEnvValue(
+  row: VercelEnvRow,
+  projectId: string,
+  token: string,
+  teamId: string | null | undefined,
+  fetchImpl: typeof fetch,
+): Promise<{ value: string | null; unreadableReason: VercelUnreadableReason | null }> {
+  if (row.type === "sensitive" || row.type === "secret") {
+    return { value: null, unreadableReason: "sensitive" };
+  }
+  if (row.type === "plain") {
+    return row.value ? { value: row.value, unreadableReason: null } : { value: null, unreadableReason: "empty" };
+  }
+  // "encrypted" (or untyped): trust the value only when Vercel says it is decrypted.
+  if (row.decrypted === true) {
+    return row.value ? { value: row.value, unreadableReason: null } : { value: null, unreadableReason: "empty" };
+  }
+  const value = row.id ? await fetchDecryptedValue(projectId, row.id, token, teamId, fetchImpl) : null;
+  return value ? { value, unreadableReason: null } : { value: null, unreadableReason: "encrypted" };
+}
+
+async function fetchVercelProjectEnvs(
+  projectId: string,
+  token: string,
+  teamId: string | null | undefined,
+  fetchImpl: typeof fetch,
+): Promise<DiscoveredVercelEnv[]> {
+  const url = `${VERCEL_API_BASE}/v10/projects/${encodeURIComponent(projectId)}/env${teamQuery(teamId, "decrypt=true")}`;
+  const res = await vercelGet(url, token, fetchImpl);
+  if (!res.ok) return [];
+
+  const { envs } = z.object({ envs: z.array(vercelEnvSchema) }).parse(await res.json());
+  // System variables (VERCEL_URL etc.) are Vercel's, not the project's.
+  const userEnvs = envs.filter((row) => row.type !== "system");
+
+  return Promise.all(
+    userEnvs.map(async (row) => {
+      const { value, unreadableReason } = await resolveEnvValue(row, projectId, token, teamId, fetchImpl);
+      return {
+        key: row.key,
+        value,
+        targets: mapVercelTargets(row.target),
+        isSecret:
+          row.type === "encrypted" || row.type === "secret" || row.type === "sensitive" || isLikelySecretKey(row.key),
+        unreadableReason,
+      };
+    }),
+  );
+}
+
 export async function fetchVercelProjects(
   token: string,
   teamId?: string | null,
@@ -109,30 +211,7 @@ export async function fetchVercelProjects(
 
       let envs: DiscoveredVercelEnv[] = [];
       try {
-        const envQs = teamId
-          ? `?teamId=${encodeURIComponent(teamId)}&decrypt=true`
-          : "?decrypt=true";
-        const envRes = await fetchImpl(
-          `${VERCEL_API_BASE}/v9/projects/${encodeURIComponent(proj.id)}/env${envQs}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              Accept: "application/json",
-            },
-            signal: AbortSignal.timeout(10_000),
-          },
-        );
-        if (envRes.ok) {
-          const parsedEnvs = z
-            .object({ envs: z.array(vercelEnvSchema) })
-            .parse(await envRes.json());
-          envs = parsedEnvs.envs.map((item) => ({
-            key: item.key,
-            value: typeof item.value === "string" ? item.value : null,
-            targets: mapVercelTargets(item.target),
-            isSecret: item.type === "encrypted" || item.type === "secret" || isLikelySecretKey(item.key),
-          }));
-        }
+        envs = await fetchVercelProjectEnvs(proj.id, token, teamId, fetchImpl);
       } catch {
         // Non-fatal: project metadata still imports.
       }
@@ -173,7 +252,7 @@ export function computeVercelSyncPlan(
             key: envEntry.key,
             environment: targetEnv,
             action: "unreadable_remote",
-            maskedHint: "•••• (encrypted on Vercel)",
+            maskedHint: UNREADABLE_HINTS[envEntry.unreadableReason ?? "encrypted"],
             value: null,
             isSecret: envEntry.isSecret,
           });
